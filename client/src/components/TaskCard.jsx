@@ -1,9 +1,9 @@
 import { Draggable } from '@hello-pangea/dnd';
 import { useDispatch, useSelector } from 'react-redux';
 import { deleteTask } from '../redux/slices/taskSlice';
-import { X, Calendar, User, Edit2 } from 'lucide-react';
+import { X, Calendar, User, Edit2, MessageCircle } from 'lucide-react';
 
-const TaskCard = ({ task, index, onEdit }) => {
+const TaskCard = ({ task, index, onEdit, onOpenDetails }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
 
@@ -75,6 +75,14 @@ const TaskCard = ({ task, index, onEdit }) => {
                   <span>{new Date(task.dueDate).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => onOpenDetails(task)}
+                className="comments-link"
+              >
+                <MessageCircle aria-hidden="true" />
+                <span>Ver historial</span>
+              </button>
             </div>
         </article>
       )}

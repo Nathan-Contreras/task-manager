@@ -6,8 +6,11 @@ import { fetchTeamMembers } from '../redux/slices/authSlice';
 import Navbar from '../components/Navbar';
 import TaskCard from '../components/TaskCard';
 import TaskModal from '../components/TaskModal';
+import TaskDetailsModal from '../components/TaskDetailsModal';
+import CalendarView from '../components/CalendarView';
 import AppFooter from '../components/AppFooter';
-import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3 } from 'lucide-react';
+import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, UserCircle, LogOut } from 'lucide-react';
+import { logout } from '../redux/slices/authSlice';
 
 const COLUMNS = [
   {
@@ -48,11 +51,16 @@ const DashboardPage = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState(null);
+  const [taskToInspect, setTaskToInspect] = useState(null);
   const [isCelebrating, setIsCelebrating] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Todos');
   const [filterPriority, setFilterPriority] = useState('Todas');
   const [filterAssignee, setFilterAssignee] = useState('Todos');
   const [viewMode, setViewMode] = useState('board');
+  const [isViewMenuOpen, setIsViewMenuOpen] = useState(false);
+  const [initialDueDate, setInitialDueDate] = useState('');
+  const [initialType, setInitialType] = useState('Tarea');
+  const [mobileColumn, setMobileColumn] = useState('Pendiente');
 
   useEffect(() => {
     if (!isCelebrating) return undefined;
@@ -82,8 +90,10 @@ const DashboardPage = () => {
     }
   };
 
-  const handleCreateTask = () => {
+  const handleCreateTask = (dueDate = '', type = 'Tarea') => {
     setTaskToEdit(null);
+    setInitialDueDate(dueDate);
+    setInitialType(type);
     setIsModalOpen(true);
   };
 
@@ -95,6 +105,8 @@ const DashboardPage = () => {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setTaskToEdit(null);
+    setInitialDueDate('');
+    setInitialType('Tarea');
   };
 
   const normalizedSearch = searchTerm.toLowerCase();
@@ -107,7 +119,18 @@ const DashboardPage = () => {
     return matchesSearch && matchesStatus && matchesPriority && matchesAssignee;
   });
 
-  const toggleViewMode = () => setViewMode((currentMode) => currentMode === 'board' ? 'analytics' : 'board');
+  const selectView = (mode) => {
+    setViewMode(mode);
+    setIsViewMenuOpen(false);
+  };
+
+  const selectMobileView = (mode) => {
+    if (mode === 'profile') {
+      setViewMode('profile');
+    } else {
+      setViewMode(mode);
+    }
+  };
 
   return (
     <div className="dashboard-shell">
@@ -132,7 +155,7 @@ const DashboardPage = () => {
           </p>
         </div>
 
-        <div className="toolbar-row">
+        <div className={`toolbar-row ${viewMode === 'profile' ? 'toolbar-row-hidden-mobile' : ''}`}>
           <div className="dashboard-toolbar">
             <div className="search-wrap">
               <Search className="search-icon" aria-hidden="true" />
@@ -173,15 +196,36 @@ const DashboardPage = () => {
             <span>Nueva tarea</span>
           </button>
           </div>
-          <button type="button" onClick={toggleViewMode} className="analytics-toggle">
-            <BarChart3 aria-hidden="true" />
-            <span>{viewMode === 'board' ? 'Analítica' : 'Tablero'}</span>
-          </button>
+          <div className="view-menu-wrap">
+            <button type="button" onClick={() => setIsViewMenuOpen((open) => !open)} className="analytics-toggle" aria-expanded={isViewMenuOpen}>
+              {viewMode === 'board' ? <LayoutDashboard aria-hidden="true" /> : viewMode === 'analytics' ? <BarChart3 aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
+              <span>{viewMode === 'board' ? 'Tablero' : viewMode === 'analytics' ? 'Analítica' : 'Calendario'}</span>
+              <ChevronDown className="view-menu-chevron" aria-hidden="true" />
+            </button>
+            {isViewMenuOpen && (
+              <div className="view-menu" role="menu">
+                <button type="button" onClick={() => selectView('board')} className={viewMode === 'board' ? 'view-menu-active' : ''} role="menuitem"><LayoutDashboard /> Tablero</button>
+                <button type="button" onClick={() => selectView('analytics')} className={viewMode === 'analytics' ? 'view-menu-active' : ''} role="menuitem"><BarChart3 /> Analítica</button>
+                <button type="button" onClick={() => selectView('calendar')} className={viewMode === 'calendar' ? 'view-menu-active' : ''} role="menuitem"><CalendarDays /> Calendario</button>
+              </div>
+            )}
+          </div>
         </div>
 
         {viewMode === 'analytics' ? (
           <AnalyticsPanel analytics={analytics} loading={analyticsLoading} />
+        ) : viewMode === 'calendar' ? (
+          <CalendarView tasks={filteredTasks} isAdmin={user?.role === 'Admin'} onCreateTask={(date) => handleCreateTask(date, 'Tarea')} onCreateMeeting={(date) => handleCreateTask(date, 'Reunion')} onOpenDetails={setTaskToInspect} />
+        ) : viewMode === 'profile' ? (
+          <MobileProfilePanel user={user} onLogout={() => dispatch(logout())} />
         ) : <DragDropContext onDragEnd={handleDragEnd}>
+          <div className="mobile-column-tabs" role="tablist" aria-label="Columnas de tareas">
+            {COLUMNS.map((column) => (
+              <button type="button" role="tab" aria-selected={mobileColumn === column.id} className={mobileColumn === column.id ? 'mobile-column-tab-active' : ''} key={column.id} onClick={() => setMobileColumn(column.id)}>
+                {column.title}
+              </button>
+            ))}
+          </div>
           <div className="kanban-grid">
             {COLUMNS.map((column) => {
               const ColumnIcon = column.icon;
@@ -190,7 +234,7 @@ const DashboardPage = () => {
               return (
                 <div
                   key={column.id}
-                  className={`kanban-column kanban-${column.id.toLowerCase().replace(' ', '-')}`}
+                  className={`kanban-column kanban-${column.id.toLowerCase().replace(' ', '-')} ${mobileColumn === column.id ? 'mobile-column-active' : ''}`}
                 >
                   <div className="column-heading">
                     <div className="column-title">
@@ -218,7 +262,7 @@ const DashboardPage = () => {
                         )}
 
                         {columnTasks.map((task, index) => (
-                          <TaskCard key={task._id} task={task} index={index} onEdit={handleEditTask} />
+                          <TaskCard key={task._id} task={task} index={index} onEdit={handleEditTask} onOpenDetails={setTaskToInspect} />
                         ))}
                         {provided.placeholder}
                       </div>
@@ -232,15 +276,34 @@ const DashboardPage = () => {
       </main>
 
       <TaskModal
-        key={`${isModalOpen}-${taskToEdit?._id || 'new'}`}
+        key={`${isModalOpen}-${taskToEdit?._id || 'new'}-${initialDueDate}-${initialType}`}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         taskToEdit={taskToEdit}
+        initialDueDate={initialDueDate}
+        initialType={initialType}
       />
+      {taskToInspect && <TaskDetailsModal task={taskToInspect} onClose={() => setTaskToInspect(null)} />}
       <AppFooter />
+      <nav className="mobile-tab-bar" aria-label="Navegación móvil">
+        <button type="button" className={viewMode === 'board' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('board')}><LayoutDashboard /><span>Tablero</span></button>
+        <button type="button" className={viewMode === 'calendar' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('calendar')}><CalendarDays /><span>Calendario</span></button>
+        <button type="button" className={viewMode === 'analytics' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('analytics')}><BarChart3 /><span>Analítica</span></button>
+        <button type="button" className={viewMode === 'profile' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('profile')}><UserCircle /><span>Perfil</span></button>
+      </nav>
     </div>
   );
 };
+
+const MobileProfilePanel = ({ user, onLogout }) => (
+  <section className="profile-panel">
+    <div className="profile-avatar">{user?.name?.charAt(0).toUpperCase() || 'U'}</div>
+    <p className="eyebrow">Tu sesión</p>
+    <h2>{user?.name || 'Usuario'}</h2>
+    <p>{user?.role || 'Usuario'} · Task Manager VR</p>
+    <button type="button" onClick={onLogout} className="profile-logout"><LogOut /> Cerrar sesión</button>
+  </section>
+);
 
 const AnalyticsPanel = ({ analytics, loading }) => {
   if (loading || !analytics) return <section className="analytics-panel analytics-loading">Calculando actividad...</section>;

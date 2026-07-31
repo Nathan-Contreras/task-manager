@@ -3,19 +3,19 @@ import { useDispatch, useSelector } from 'react-redux';
 import { createTask, updateTask } from '../redux/slices/taskSlice';
 import { CalendarDays, FileText, Flag, Layers3, UserRound, X } from 'lucide-react';
 
-const getInitialFormData = (task) => ({
+const getInitialFormData = (task, initialDueDate, initialType) => ({
   title: task?.title || '',
   description: task?.description || '',
   priority: task?.priority || 'Media',
-  type: task?.type || 'Tarea',
+  type: task?.type || initialType || 'Tarea',
   assignedTo: task?.assignedTo?._id || task?.assignedTo || '',
-  dueDate: task?.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+  dueDate: task?.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : initialDueDate || new Date().toISOString().split('T')[0],
 });
 
-const TaskModal = ({ isOpen, onClose, taskToEdit }) => {
+const TaskModal = ({ isOpen, onClose, taskToEdit, initialDueDate, initialType }) => {
   const dispatch = useDispatch();
   const { user, members } = useSelector((state) => state.auth);
-  const [formData, setFormData] = useState(getInitialFormData(taskToEdit));
+  const [formData, setFormData] = useState(getInitialFormData(taskToEdit, initialDueDate, initialType));
   const isEditing = Boolean(taskToEdit);
 
   if (!isOpen) return null;
