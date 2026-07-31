@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { setSearchTerm } from '../redux/slices/taskSlice';
+import { setSearchTerm, updateTask } from '../redux/slices/taskSlice';
 import Navbar from '../components/Navbar';
 import TaskCard from '../components/TaskCard';
 import TaskModal from '../components/TaskModal';
@@ -44,12 +44,6 @@ const COLUMNS = [
 ];
 
 const CONFETTI_PIECES = Array.from({ length: 24 }, (_, index) => index);
-const MOBILE_TARGET_IDS = {
-  Pendiente: 'mobile-move-pending',
-  'En Proceso': 'mobile-move-progress',
-  Finalizado: 'mobile-move-done',
-};
-
 const DashboardPage = () => {
   const { dispatch, tasks, loading, searchTerm, analytics, analyticsLoading, user, members } = useTaskData();
 
@@ -62,8 +56,7 @@ const DashboardPage = () => {
   const [initialDueDate, setInitialDueDate] = useState('');
   const [initialType, setInitialType] = useState('Tarea');
   const [mobileColumn, setMobileColumn] = useState('Pendiente');
-  const [mobileDragSource, setMobileDragSource] = useState(null);
-  const [mobileDragTarget, setMobileDragTarget] = useState(null);
+  const [taskToMove, setTaskToMove] = useState(null);
 
   useEffect(() => {
     if (!isCelebrating) return undefined;
@@ -73,18 +66,7 @@ const DashboardPage = () => {
   }, [isCelebrating]);
 
   const celebrateCompletion = useCallback(() => setIsCelebrating(true), []);
-  const finishDrag = useCallback(() => {
-    setMobileDragSource(null);
-    setMobileDragTarget(null);
-  }, []);
-  const handleDragEnd = useTaskDragAndDrop(dispatch, celebrateCompletion, finishDrag);
-  const handleDragStart = useCallback((result) => {
-    setMobileDragSource(result.source.droppableId);
-    setMobileDragTarget(null);
-  }, []);
-  const handleDragUpdate = useCallback((result) => {
-    setMobileDragTarget(result.destination?.droppableId || null);
-  }, []);
+  const handleDragEnd = useTaskDragAndDrop(dispatch, celebrateCompletion, () => {});
 
   const handleCreateTask = (dueDate = '', type = 'Tarea') => {
     setTaskToEdit(null);
@@ -103,6 +85,16 @@ const DashboardPage = () => {
     setTaskToEdit(null);
     setInitialDueDate('');
     setInitialType('Tarea');
+  };
+
+  const handleMoveTask = (task) => setTaskToMove(task);
+  const handleMoveToStatus = (status) => {
+    if (!taskToMove) return;
+    if (status !== taskToMove.status) {
+      dispatch(updateTask({ id: taskToMove._id, taskData: { status } }));
+      if (status === 'Finalizado') celebrateCompletion();
+    }
+    setTaskToMove(null);
   };
 
   const {
@@ -214,7 +206,7 @@ const DashboardPage = () => {
           <CalendarView tasks={filteredTasks} isAdmin={user?.role === 'Admin'} onCreateTask={(date) => handleCreateTask(date, 'Tarea')} onCreateMeeting={(date) => handleCreateTask(date, 'Reunion')} onOpenDetails={setTaskToInspect} />
         ) : viewMode === 'profile' ? (
           <MobileProfilePanel user={user} onLogout={() => dispatch(logout())} />
-        ) : <DragDropContext onDragStart={handleDragStart} onDragUpdate={handleDragUpdate} onDragEnd={handleDragEnd}>
+        ) : <DragDropContext onDragEnd={handleDragEnd}>
           <div className="mobile-column-tabs" role="tablist" aria-label="Columnas de tareas">
             {COLUMNS.map((column) => (
               <button type="button" role="tab" aria-selected={mobileColumn === column.id} className={mobileColumn === column.id ? 'mobile-column-tab-active' : ''} key={column.id} onClick={() => setMobileColumn(column.id)}>
@@ -258,7 +250,7 @@ const DashboardPage = () => {
                         )}
 
                         {columnTasks.map((task, index) => (
-                          <TaskCard key={task._id} task={task} index={index} onEdit={handleEditTask} onOpenDetails={setTaskToInspect} />
+                          <TaskCard key={task._id} task={task} index={index} onEdit={handleEditTask} onOpenDetails={setTaskToInspect} onMoveTask={handleMoveTask} />
                         ))}
                         {provided.placeholder}
                       </div>
@@ -268,11 +260,6 @@ const DashboardPage = () => {
               );
             })}
           </div>
-          <MobileMoveTray
-            sourceStatus={mobileDragSource}
-            activeTarget={mobileDragTarget}
-            isActive={Boolean(mobileDragSource)}
-          />
         </DragDropContext>}
       </main>
 
@@ -285,6 +272,7 @@ const DashboardPage = () => {
         initialType={initialType}
       />
       {taskToInspect && <TaskDetailsModal task={taskToInspect} onClose={() => setTaskToInspect(null)} />}
+      {taskToMove && <MobileMoveSheet task={taskToMove} onMove={handleMoveToStatus} onClose={() => setTaskToMove(null)} />}
       <AppFooter />
       <nav className="mobile-tab-bar" aria-label="Navegación móvil">
         <button type="button" className={viewMode === 'board' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('board')}><LayoutDashboard /><span>Tablero</span></button>
@@ -306,28 +294,15 @@ const MobileProfilePanel = ({ user, onLogout }) => (
   </section>
 );
 
-const MobileMoveTray = ({ sourceStatus, activeTarget, isActive }) => {
+const MobileMoveSheet = ({ task, onMove, onClose }) => {
   return (
-    <div className={`mobile-move-tray ${isActive ? 'mobile-move-tray-active' : ''}`} aria-label="Destinos para mover la tarea">
+    <div className="mobile-move-sheet" role="dialog" aria-label="Mover tarea">
+      <div className="mobile-move-sheet-header"><span>Mover tarea</span><button type="button" onClick={onClose}>Cancelar</button></div>
+      <div className="mobile-move-sheet-title">{task.title}</div>
       <div className="mobile-move-options">
         {COLUMNS.map((column) => {
           const ColumnIcon = column.icon;
-          const droppableId = MOBILE_TARGET_IDS[column.id];
-          return (
-            <Droppable droppableId={droppableId} key={droppableId}>
-              {(provided) => (
-                <div
-                  ref={provided.innerRef}
-                  {...provided.droppableProps}
-                  className={`mobile-move-bubble mobile-move-${column.id.toLowerCase().replace(' ', '-')} ${sourceStatus === column.id ? 'mobile-move-bubble-current' : ''} ${activeTarget === droppableId ? 'mobile-move-bubble-active' : ''}`}
-                >
-                  <ColumnIcon aria-hidden="true" />
-                  <span>{column.title}</span>
-                  {provided.placeholder}
-                </div>
-              )}
-            </Droppable>
-          );
+          return <button type="button" className={`mobile-move-bubble mobile-move-${column.id.toLowerCase().replace(' ', '-')} ${task.status === column.id ? 'mobile-move-bubble-current' : ''}`} onClick={() => onMove(column.id)} key={column.id}><ColumnIcon aria-hidden="true" /><span>{column.title}</span></button>;
         })}
       </div>
     </div>
