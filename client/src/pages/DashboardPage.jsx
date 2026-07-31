@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useCallback, useEffect, useState } from 'react';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { fetchTasks, updateTask, setSearchTerm, fetchAnalytics } from '../redux/slices/taskSlice';
-import { fetchTeamMembers } from '../redux/slices/authSlice';
+import { setSearchTerm } from '../redux/slices/taskSlice';
 import Navbar from '../components/Navbar';
 import TaskCard from '../components/TaskCard';
 import TaskModal from '../components/TaskModal';
@@ -11,6 +9,9 @@ import CalendarView from '../components/CalendarView';
 import AppFooter from '../components/AppFooter';
 import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, UserCircle, LogOut } from 'lucide-react';
 import { logout } from '../redux/slices/authSlice';
+import useTaskData from '../hooks/useTaskData';
+import useTaskFilters from '../hooks/useTaskFilters';
+import useTaskDragAndDrop from '../hooks/useTaskDragAndDrop';
 
 const COLUMNS = [
   {
@@ -45,17 +46,12 @@ const COLUMNS = [
 const CONFETTI_PIECES = Array.from({ length: 24 }, (_, index) => index);
 
 const DashboardPage = () => {
-  const dispatch = useDispatch();
-  const { items: tasks, loading, searchTerm, analytics, analyticsLoading } = useSelector((state) => state.tasks);
-  const { user, members } = useSelector((state) => state.auth);
+  const { dispatch, tasks, loading, searchTerm, analytics, analyticsLoading, user, members } = useTaskData();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState(null);
   const [taskToInspect, setTaskToInspect] = useState(null);
   const [isCelebrating, setIsCelebrating] = useState(false);
-  const [filterStatus, setFilterStatus] = useState('Todos');
-  const [filterPriority, setFilterPriority] = useState('Todas');
-  const [filterAssignee, setFilterAssignee] = useState('Todos');
   const [viewMode, setViewMode] = useState('board');
   const [isViewMenuOpen, setIsViewMenuOpen] = useState(false);
   const [initialDueDate, setInitialDueDate] = useState('');
@@ -69,26 +65,8 @@ const DashboardPage = () => {
     return () => clearTimeout(celebrationTimer);
   }, [isCelebrating]);
 
-  useEffect(() => {
-    dispatch(fetchTasks());
-    dispatch(fetchAnalytics());
-    if (user?.role === 'Admin') dispatch(fetchTeamMembers());
-  }, [dispatch, user?.role]);
-
-  // Manejar el cambio de estado mediante arrastrar y soltar (Drag and Drop)
-  const handleDragEnd = (result) => {
-    const { destination, source, draggableId } = result;
-
-    if (!destination) return;
-    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
-
-    if (destination.droppableId !== source.droppableId) {
-      dispatch(updateTask({ id: draggableId, taskData: { status: destination.droppableId } }));
-      if (destination.droppableId === 'Finalizado') {
-        setIsCelebrating(true);
-      }
-    }
-  };
+  const celebrateCompletion = useCallback(() => setIsCelebrating(true), []);
+  const handleDragEnd = useTaskDragAndDrop(dispatch, celebrateCompletion);
 
   const handleCreateTask = (dueDate = '', type = 'Tarea') => {
     setTaskToEdit(null);
@@ -109,15 +87,15 @@ const DashboardPage = () => {
     setInitialType('Tarea');
   };
 
-  const normalizedSearch = searchTerm.toLowerCase();
-  const filteredTasks = tasks.filter((task) => {
-    const matchesSearch = task.title?.toLowerCase().includes(normalizedSearch) ||
-      task.description?.toLowerCase().includes(normalizedSearch);
-    const matchesStatus = filterStatus === 'Todos' || task.status === filterStatus;
-    const matchesPriority = filterPriority === 'Todas' || (task.priority || 'Media') === filterPriority;
-    const matchesAssignee = filterAssignee === 'Todos' || task.assignedTo?._id === filterAssignee;
-    return matchesSearch && matchesStatus && matchesPriority && matchesAssignee;
-  });
+  const {
+    filteredTasks,
+    filterStatus,
+    setFilterStatus,
+    filterPriority,
+    setFilterPriority,
+    filterAssignee,
+    setFilterAssignee,
+  } = useTaskFilters(tasks, searchTerm, members);
 
   const selectView = (mode) => {
     setViewMode(mode);
