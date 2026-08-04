@@ -75,6 +75,14 @@ const TaskCard = ({ task, index, onEdit, onOpenDetails, onMoveTask }) => {
                   <span>{new Date(task.dueDate).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
                 </div>
               </div>
+              {task.type === 'Reunion' && task.executionDateTime && (
+                <div className="due-date" style={{ marginTop: '8px' }}>
+                  <Calendar aria-hidden="true" />
+                  <span>{new Date(task.executionDateTime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                </div>
+              )}
+              <div className="task-card-actions">
+              </div>
               <div className="task-card-actions">
                 <button
                   type="button"

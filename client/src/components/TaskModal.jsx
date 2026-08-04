@@ -10,6 +10,7 @@ const getInitialFormData = (task, initialDueDate, initialType) => ({
   type: task?.type || initialType || 'Tarea',
   assignedTo: task?.assignedTo?._id || task?.assignedTo || '',
   dueDate: task?.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : initialDueDate || new Date().toISOString().split('T')[0],
+  executionDateTime: task?.executionDateTime ? new Date(task.executionDateTime).toISOString().slice(0, 16) : '',
 });
 
 const TaskModal = ({ isOpen, onClose, taskToEdit, initialDueDate, initialType }) => {
@@ -29,7 +30,11 @@ const TaskModal = ({ isOpen, onClose, taskToEdit, initialDueDate, initialType })
     event.preventDefault();
     if (!formData.title.trim()) return;
 
-    const taskData = { ...formData, assignedTo: formData.assignedTo || null };
+    const taskData = {
+      ...formData,
+      assignedTo: formData.assignedTo || null,
+      executionDateTime: formData.type === 'Reunion' && formData.executionDateTime ? new Date(formData.executionDateTime).toISOString() : null,
+    };
 
     if (isEditing) {
       dispatch(updateTask({ id: taskToEdit._id, taskData }));
@@ -99,6 +104,13 @@ const TaskModal = ({ isOpen, onClose, taskToEdit, initialDueDate, initialType })
             <span><CalendarDays aria-hidden="true" /> Fecha de vencimiento</span>
             <input name="dueDate" type="date" required value={formData.dueDate} onChange={handleChange} />
           </label>
+
+          {formData.type === 'Reunion' && (
+            <label className="form-field form-field-wide">
+              <span><CalendarDays aria-hidden="true" /> Fecha y hora de ejecución</span>
+              <input name="executionDateTime" type="datetime-local" value={formData.executionDateTime} onChange={handleChange} required />
+            </label>
+          )}
 
           <div className="modal-footer">
             <button type="button" onClick={onClose} className="modal-cancel">Cancelar</button>

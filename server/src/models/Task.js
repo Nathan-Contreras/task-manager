@@ -9,6 +9,7 @@ const taskSchema = new mongoose.Schema({
     startedAt: { type: Date },
     completedAt: { type: Date },
     dueDate: { type: Date }, // Para el Calendario
+    executionDateTime: { type: Date },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
 }, { timestamps: true });

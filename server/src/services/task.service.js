@@ -1,16 +1,28 @@
 const Task = require('../models/Task');
 
-const getTasksByUser = async (userId, role) => {
-  if (role === 'Admin') {
-    return await Task.find()
-      .populate('assignedTo', 'name email role')
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 });
+const getEffectiveAssignedTo = (taskData, userId, role) => {
+  const shouldAutoAssign = ['dev', 'personal'].includes((role || '').toLowerCase());
+  if (!shouldAutoAssign) {
+    return taskData.assignedTo || undefined;
   }
 
-  return await Task.find({
-    $or: [{ assignedTo: userId }, { createdBy: userId }]
-  })
+  return userId;
+};
+
+const getVisibleTaskQuery = (userId, role) => {
+  if (role === 'Admin') {
+    return {};
+  }
+
+  return {
+    $or: [{ assignedTo: userId }, { createdBy: userId }],
+  };
+};
+
+const getTasksByUser = async (userId, role) => {
+  const query = getVisibleTaskQuery(userId, role);
+
+  return await Task.find(query)
     .populate('assignedTo', 'name email role')
     .populate('createdBy', 'name email')
     .sort({ createdAt: -1 });
@@ -22,8 +34,9 @@ const getTaskById = async (taskId) => {
     .populate('createdBy', 'name email');
 };
 
-const createTask = async (taskData, userId) => {
-  const newTask = new Task({ ...taskData, createdBy: userId });
+const createTask = async (taskData, userId, role) => {
+  const assignedTo = getEffectiveAssignedTo(taskData, userId, role);
+  const newTask = new Task({ ...taskData, assignedTo, createdBy: userId });
   return await newTask.save();
 };
 
@@ -53,8 +66,8 @@ const deleteTask = async (taskId) => {
 };
 
 const getAnalyticsByUser = async (userId, role) => {
-  const query = role === 'Admin' ? {} : { $or: [{ assignedTo: userId }, { createdBy: userId }] };
-  const tasks = await Task.find(query).select('status createdAt startedAt completedAt');
+  const scopedQuery = getVisibleTaskQuery(userId, role);
+  const tasks = await Task.find(scopedQuery).select('status createdAt startedAt completedAt');
   const pending = tasks.filter((task) => task.status === 'Pendiente');
   const inProgress = tasks.filter((task) => task.status === 'En Proceso');
   const completed = tasks.filter((task) => task.status === 'Finalizado' || task.completedAt);
@@ -97,4 +110,6 @@ module.exports = {
   updateTask,
   deleteTask,
   getAnalyticsByUser,
+  getEffectiveAssignedTo,
+  getVisibleTaskQuery,
 };

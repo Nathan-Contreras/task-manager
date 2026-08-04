@@ -11,7 +11,7 @@ const getDateKey = (date) => {
   return `${year}-${month}-${day}`;
 };
 
-const CalendarView = ({ tasks, isAdmin, onCreateTask, onCreateMeeting, onOpenDetails }) => {
+const CalendarView = ({ tasks, isAdmin, canCreateTasks, onCreateTask, onCreateMeeting, onOpenDetails }) => {
   const today = new Date();
   const [visibleMonth, setVisibleMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const year = visibleMonth.getFullYear();
@@ -20,9 +20,9 @@ const CalendarView = ({ tasks, isAdmin, onCreateTask, onCreateMeeting, onOpenDet
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells = Array.from({ length: Math.ceil((firstDay + daysInMonth) / 7) * 7 }, (_, index) => index - firstDay + 1);
   const tasksByDay = tasks.reduce((groups, task) => {
-    if (!task.dueDate) return groups;
-    const key = getDateKey(task.dueDate);
-    groups[key] = [...(groups[key] || []), task];
+    const dateKey = task.executionDateTime ? getDateKey(task.executionDateTime) : task.dueDate ? getDateKey(task.dueDate) : null;
+    if (!dateKey) return groups;
+    groups[dateKey] = [...(groups[dateKey] || []), task];
     return groups;
   }, {});
   const monthLabel = visibleMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
@@ -60,10 +60,13 @@ const CalendarView = ({ tasks, isAdmin, onCreateTask, onCreateMeeting, onOpenDet
                   <button type="button" className={`calendar-task calendar-task-${task.status === 'Finalizado' ? 'completed' : task.status === 'En Proceso' ? 'progress' : 'pending'}`} key={task._id} onClick={() => onOpenDetails(task)} title={task.title}>
                     {task.type === 'Reunion' && <Video aria-hidden="true" />}
                     <span>{task.title}</span>
+                    {task.type === 'Reunion' && task.executionDateTime && (
+                      <small>{new Date(task.executionDateTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</small>
+                    )}
                   </button>
                 ))}
               </div>
-              {isAdmin && isCurrentMonth && (
+              {canCreateTasks && isCurrentMonth && (
                 <div className="calendar-day-actions">
                   <button type="button" onClick={() => onCreateTask(dateKey)} title="Crear tarea"><Plus /></button>
                   <button type="button" onClick={() => onCreateMeeting(dateKey)} title="Pautar reunión"><Video /></button>

@@ -30,7 +30,7 @@ const getAnalytics = async (req, res) => {
 
 const createTask = async (req, res) => {
   try {
-    const task = await taskService.createTask(req.body, req.user.id);
+    const task = await taskService.createTask(req.body, req.user.id, req.user.role);
     res.status(201).json(task);
   } catch (error) {
     res.status(400).json({ message: error.message });

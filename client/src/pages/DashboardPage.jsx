@@ -7,11 +7,14 @@ import TaskModal from '../components/TaskModal';
 import TaskDetailsModal from '../components/TaskDetailsModal';
 import CalendarView from '../components/CalendarView';
 import AppFooter from '../components/AppFooter';
-import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, UserCircle, LogOut } from 'lucide-react';
-import { logout } from '../redux/slices/authSlice';
+import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, UserCircle } from 'lucide-react';
 import useTaskData from '../hooks/useTaskData';
 import useTaskFilters from '../hooks/useTaskFilters';
 import useTaskDragAndDrop from '../hooks/useTaskDragAndDrop';
+import { logout } from '../redux/slices/authSlice';
+import MobileProfilePanel from '../components/dashboard/MobileProfilePanel';
+import MobileMoveSheet from '../components/dashboard/MobileMoveSheet';
+import AnalyticsPanel from '../components/dashboard/AnalyticsPanel';
 
 const COLUMNS = [
   {
@@ -120,6 +123,8 @@ const DashboardPage = () => {
     }
   };
 
+  const canCreateTasks = user?.role !== 'dev' && user?.role !== 'personal';
+
   return (
     <div className="dashboard-shell">
       <Navbar />
@@ -171,18 +176,24 @@ const DashboardPage = () => {
             {user?.role === 'Admin' && (
               <select value={filterAssignee} onChange={(event) => setFilterAssignee(event.target.value)} aria-label="Filtrar por responsable">
                 <option value="Todos">Responsable</option>
-                {members.map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
+                {members.map((member) => {
+                  const memberId = typeof member === 'string' ? member : member._id || member.id;
+                  const memberName = typeof member === 'string' ? member : member.name || 'Sin asignar';
+                  return <option key={memberId} value={memberId}>{memberName}</option>;
+                })}
               </select>
             )}
           </div>
           <span className="toolbar-divider" aria-hidden="true" />
-          <button
-            onClick={handleCreateTask}
-            className="new-task-button"
-          >
-            <Plus aria-hidden="true" />
-            <span>Nueva tarea</span>
-          </button>
+          {canCreateTasks && (
+            <button
+              onClick={handleCreateTask}
+              className="new-task-button"
+            >
+              <Plus aria-hidden="true" />
+              <span>Nueva tarea</span>
+            </button>
+          )}
           </div>
           <div className="view-menu-wrap">
             <button type="button" onClick={() => setIsViewMenuOpen((open) => !open)} className="analytics-toggle" aria-expanded={isViewMenuOpen}>
@@ -203,7 +214,7 @@ const DashboardPage = () => {
         {viewMode === 'analytics' ? (
           <AnalyticsPanel analytics={analytics} loading={analyticsLoading} />
         ) : viewMode === 'calendar' ? (
-          <CalendarView tasks={filteredTasks} isAdmin={user?.role === 'Admin'} onCreateTask={(date) => handleCreateTask(date, 'Tarea')} onCreateMeeting={(date) => handleCreateTask(date, 'Reunion')} onOpenDetails={setTaskToInspect} />
+          <CalendarView tasks={filteredTasks} isAdmin={user?.role === 'Admin'} canCreateTasks={canCreateTasks} onCreateTask={(date) => handleCreateTask(date, 'Tarea')} onCreateMeeting={(date) => handleCreateTask(date, 'Reunion')} onOpenDetails={setTaskToInspect} />
         ) : viewMode === 'profile' ? (
           <MobileProfilePanel user={user} onLogout={() => dispatch(logout())} />
         ) : <DragDropContext onDragEnd={handleDragEnd}>
@@ -272,7 +283,7 @@ const DashboardPage = () => {
         initialType={initialType}
       />
       {taskToInspect && <TaskDetailsModal task={taskToInspect} onClose={() => setTaskToInspect(null)} />}
-      {taskToMove && <MobileMoveSheet task={taskToMove} onMove={handleMoveToStatus} onClose={() => setTaskToMove(null)} />}
+      {taskToMove && <MobileMoveSheet task={taskToMove} onMove={handleMoveToStatus} onClose={() => setTaskToMove(null)} columns={COLUMNS} />}
       <AppFooter />
       <nav className="mobile-tab-bar" aria-label="Navegación móvil">
         <button type="button" className={viewMode === 'board' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('board')}><LayoutDashboard /><span>Tablero</span></button>
@@ -281,69 +292,6 @@ const DashboardPage = () => {
         <button type="button" className={viewMode === 'profile' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('profile')}><UserCircle /><span>Perfil</span></button>
       </nav>
     </div>
-  );
-};
-
-const MobileProfilePanel = ({ user, onLogout }) => (
-  <section className="profile-panel">
-    <div className="profile-avatar">{user?.name?.charAt(0).toUpperCase() || 'U'}</div>
-    <p className="eyebrow">Tu sesión</p>
-    <h2>{user?.name || 'Usuario'}</h2>
-    <p>{user?.role || 'Usuario'} · Task Manager VR</p>
-    <button type="button" onClick={onLogout} className="profile-logout"><LogOut /> Cerrar sesión</button>
-  </section>
-);
-
-const MobileMoveSheet = ({ task, onMove, onClose }) => {
-  return (
-    <div className="mobile-move-sheet" role="dialog" aria-label="Mover tarea">
-      <div className="mobile-move-sheet-header"><span>Mover tarea</span><button type="button" onClick={onClose}>Cancelar</button></div>
-      <div className="mobile-move-sheet-title">{task.title}</div>
-      <div className="mobile-move-options">
-        {COLUMNS.map((column) => {
-          const ColumnIcon = column.icon;
-          return <button type="button" className={`mobile-move-bubble mobile-move-${column.id.toLowerCase().replace(' ', '-')} ${task.status === column.id ? 'mobile-move-bubble-current' : ''}`} onClick={() => onMove(column.id)} key={column.id}><ColumnIcon aria-hidden="true" /><span>{column.title}</span></button>;
-        })}
-      </div>
-    </div>
-  );
-};
-
-const AnalyticsPanel = ({ analytics, loading }) => {
-  if (loading || !analytics) return <section className="analytics-panel analytics-loading">Calculando actividad...</section>;
-
-  const cards = [
-    { label: 'Pendientes', value: analytics.counts.pending, detail: analytics.averageAgeLabels.pending, tone: 'pending' },
-    { label: 'En proceso', value: analytics.counts.inProgress, detail: analytics.averageAgeLabels.inProgress, tone: 'progress' },
-    { label: 'Completadas', value: analytics.counts.completed, detail: analytics.averageAgeLabels.completed, tone: 'completed' },
-  ];
-  const maxCount = Math.max(...cards.map((card) => card.value), 1);
-
-  return (
-    <section className="analytics-panel">
-      <div className="analytics-heading">
-        <div><p className="eyebrow">Lectura del equipo</p><h2>Ritmo de trabajo</h2></div>
-        <p>Una vista rápida de la carga actual y el tiempo medio de elaboración.</p>
-      </div>
-      <div className="analytics-cards">
-        {cards.map((card) => <div className={`analytics-card analytics-${card.tone}`} key={card.label}><span>{card.label}</span><strong>{card.value}</strong><small>{card.value === 1 ? 'tarea' : 'tareas'} · promedio {card.detail}</small></div>)}
-      </div>
-      <div className="analytics-chart" aria-label="Distribución de tareas por estado">
-        <div className="analytics-chart-title">Distribución por estado</div>
-        {cards.map((card) => (
-          <div className="chart-row" key={card.label}>
-            <span>{card.label}</span>
-            <div className="chart-track"><i className={`chart-bar chart-bar-${card.tone}`} style={{ width: `${(card.value / maxCount) * 100}%` }} /></div>
-            <strong>{card.value}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="analytics-timing">
-        <div><span>Tiempo medio hasta iniciar</span><strong>{analytics.averageTimeToStartLabel}</strong><small>desde la creación</small></div>
-        <div><span>Tiempo medio de finalización</span><strong>{analytics.averageCompletionTimeLabel}</strong><small>desde el inicio</small></div>
-        <div><span>Tiempo total medio</span><strong>{analytics.averageTotalTimeLabel}</strong><small>creación a cierre</small></div>
-      </div>
-    </section>
   );
 };
 
