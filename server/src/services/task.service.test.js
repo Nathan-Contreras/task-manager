@@ -11,9 +11,7 @@ test('keeps the existing assignee for other roles', () => {
   assert.equal(getEffectiveAssignedTo({ assignedTo: 'other-user' }, 'user-1', 'Admin'), 'other-user');
 });
 
-test('returns all tasks for admins and only assigned or created tasks for regular users', () => {
+test('returns all tasks for admins and for shared board users', () => {
   assert.deepEqual(getVisibleTaskQuery('user-1', 'Admin'), {});
-  assert.deepEqual(getVisibleTaskQuery('user-1', 'Usuario'), {
-    $or: [{ assignedTo: 'user-1' }, { createdBy: 'user-1' }],
-  });
+  assert.deepEqual(getVisibleTaskQuery('user-1', 'Usuario'), {});
 });
