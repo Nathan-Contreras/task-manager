@@ -1,0 +1,35 @@
+.project-timeline {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid #e7ddc9;
+  border-radius: 1rem;
+  background: #fffcf5;
+  color: #29271f;
+  overflow-wrap: anywhere;
+}
+
+.project-timeline h2 { font-size: 1.4rem; font-weight: 700; }
+.project-timeline h3 { font-size: 1.15rem; font-weight: 700; }
+.project-timeline section { display: grid; gap: .7rem; }
+.project-timeline [role="alert"] { color: #9f1239; }
+.project-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .65rem; }
+.project-form label { flex: 1 1 12rem; min-width: 0; }
+.project-form label, .project-picker { display: grid; gap: .25rem; font-weight: 600; }
+.project-picker { max-width: 32rem; }
+.project-timeline input:not([type="checkbox"]), .project-timeline select, .project-timeline button {
+  min-height: 2.65rem;
+  min-width: 0;
+  border-radius: .55rem;
+  border: 1px solid #8e8271;
+  padding: .45rem .7rem;
+  background: #fff;
+}
+.project-timeline button[type="submit"] { background: #29271f; color: #fff; }
+.project-timeline button:disabled { opacity: .6; cursor: wait; }
+.project-milestones { display: grid; gap: .55rem; list-style: none; padding-inline-start: 1rem; border-inline-start: 2px solid #ad7c35; }
+.project-milestones li { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.project-milestones time { min-width: 7rem; font-size: .9rem; }
+.milestone-check { flex: 1 1 9rem; display: flex; align-items: center; gap: .5rem; min-height: 2.65rem; cursor: pointer; }
+.milestone-check input { width: 1.05rem; height: 1.05rem; flex: none; accent-color: #3d624a; }
+.milestone-check input:checked + span { text-decoration: line-through; }

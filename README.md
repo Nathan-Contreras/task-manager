@@ -128,3 +128,16 @@ npm run seed    # reinicializa datos de demostración
 client/   React, Redux, Vite y la interfaz responsive
 server/   Express, MongoDB, JWT, tareas, comentarios y analítica
 ```
+
+### Línea de tiempo de proyectos
+
+En el selector de vistas del tablero, abre **Proyectos**. Crea un proyecto con
+una meta opcional y agrega hitos con fecha. La línea de tiempo ordena los hitos
+por fecha y muestra cuántos están completos. Puedes marcar, desmarcar o quitar
+hitos. Los datos se guardan en MongoDB y solo son visibles en la cuenta que
+creó el proyecto. Esta vista no cambia las tareas ni habilita el acceso por LAN.
+
+Para probar la API con un servidor MongoDB local disponible, desde `server/`:
+`PROJECT_TEST_MONGO_URI=mongodb://127.0.0.1:27017 node --test src/routes/project.routes.test.js`.
+En PowerShell, define antes `$env:PROJECT_TEST_MONGO_URI = 'mongodb://127.0.0.1:27017'`.
+Las pruebas crean y limpian una base temporal independiente.
