@@ -7,7 +7,7 @@ import TaskModal from '../components/TaskModal';
 import TaskDetailsModal from '../components/TaskDetailsModal';
 import CalendarView from '../components/CalendarView';
 import AppFooter from '../components/AppFooter';
-import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, UserCircle } from 'lucide-react';
+import { Plus, Search, Clock, PlayCircle, CheckCircle2, BarChart3, CalendarDays, ChevronDown, LayoutDashboard, ListChecks, UserCircle } from 'lucide-react';
 import useTaskData from '../hooks/useTaskData';
 import useTaskFilters from '../hooks/useTaskFilters';
 import useTaskDragAndDrop from '../hooks/useTaskDragAndDrop';
@@ -15,6 +15,7 @@ import { logout } from '../redux/slices/authSlice';
 import MobileProfilePanel from '../components/dashboard/MobileProfilePanel';
 import MobileMoveSheet from '../components/dashboard/MobileMoveSheet';
 import AnalyticsPanel from '../components/dashboard/AnalyticsPanel';
+import ProjectTimeline from '../components/dashboard/ProjectTimeline';
 
 const COLUMNS = [
   {
@@ -141,15 +142,15 @@ const DashboardPage = () => {
         <div className="dashboard-heading">
           <div>
             <p className="eyebrow">Espacio de trabajo</p>
-            <h1>Tablero de tareas</h1>
+            <h1>{viewMode === 'projects' ? 'Proyectos' : 'Tablero de tareas'}</h1>
           </div>
           <p className="dashboard-hint">
-            Arrastra las notas entre columnas para cambiar su estado dinámicamente.
+            {viewMode === 'projects' ? 'Organiza tus metas y fechas en una sola vista.' : 'Arrastra las notas entre columnas para cambiar su estado dinámicamente.'}
           </p>
         </div>
 
         <div className={`toolbar-row ${viewMode === 'profile' ? 'toolbar-row-hidden-mobile' : ''}`}>
-          <div className="dashboard-toolbar">
+          {viewMode !== 'projects' && <div className="dashboard-toolbar">
             <div className="search-wrap">
               <Search className="search-icon" aria-hidden="true" />
               <input
@@ -194,11 +195,11 @@ const DashboardPage = () => {
               <span>Nueva tarea</span>
             </button>
           )}
-          </div>
+          </div>}
           <div className="view-menu-wrap">
             <button type="button" onClick={() => setIsViewMenuOpen((open) => !open)} className="analytics-toggle" aria-expanded={isViewMenuOpen}>
-              {viewMode === 'board' ? <LayoutDashboard aria-hidden="true" /> : viewMode === 'analytics' ? <BarChart3 aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
-              <span>{viewMode === 'board' ? 'Tablero' : viewMode === 'analytics' ? 'Analítica' : 'Calendario'}</span>
+              {viewMode === 'board' ? <LayoutDashboard aria-hidden="true" /> : viewMode === 'analytics' ? <BarChart3 aria-hidden="true" /> : viewMode === 'projects' ? <ListChecks aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
+              <span>{viewMode === 'board' ? 'Tablero' : viewMode === 'analytics' ? 'Analítica' : viewMode === 'projects' ? 'Proyectos' : 'Calendario'}</span>
               <ChevronDown className="view-menu-chevron" aria-hidden="true" />
             </button>
             {isViewMenuOpen && (
@@ -206,12 +207,15 @@ const DashboardPage = () => {
                 <button type="button" onClick={() => selectView('board')} className={viewMode === 'board' ? 'view-menu-active' : ''} role="menuitem"><LayoutDashboard /> Tablero</button>
                 <button type="button" onClick={() => selectView('analytics')} className={viewMode === 'analytics' ? 'view-menu-active' : ''} role="menuitem"><BarChart3 /> Analítica</button>
                 <button type="button" onClick={() => selectView('calendar')} className={viewMode === 'calendar' ? 'view-menu-active' : ''} role="menuitem"><CalendarDays /> Calendario</button>
+                <button type="button" onClick={() => selectView('projects')} className={viewMode === 'projects' ? 'view-menu-active' : ''} role="menuitem"><ListChecks /> Proyectos</button>
               </div>
             )}
           </div>
         </div>
 
-        {viewMode === 'analytics' ? (
+        {viewMode === 'projects' ? (
+          <ProjectTimeline />
+        ) : viewMode === 'analytics' ? (
           <AnalyticsPanel analytics={analytics} loading={analyticsLoading} />
         ) : viewMode === 'calendar' ? (
           <CalendarView tasks={filteredTasks} isAdmin={user?.role === 'Admin'} canCreateTasks={canCreateTasks} onCreateTask={(date) => handleCreateTask(date, 'Tarea')} onCreateMeeting={(date) => handleCreateTask(date, 'Reunion')} onOpenDetails={setTaskToInspect} />
@@ -289,6 +293,7 @@ const DashboardPage = () => {
         <button type="button" className={viewMode === 'board' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('board')}><LayoutDashboard /><span>Tablero</span></button>
         <button type="button" className={viewMode === 'calendar' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('calendar')}><CalendarDays /><span>Calendario</span></button>
         <button type="button" className={viewMode === 'analytics' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('analytics')}><BarChart3 /><span>Analítica</span></button>
+        <button type="button" className={viewMode === 'projects' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('projects')}><ListChecks /><span>Proyectos</span></button>
         <button type="button" className={viewMode === 'profile' ? 'mobile-tab-active' : ''} onClick={() => selectMobileView('profile')}><UserCircle /><span>Perfil</span></button>
       </nav>
     </div>
